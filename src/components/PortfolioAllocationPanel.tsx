@@ -19,6 +19,8 @@ import { formatCurrency } from "@/lib/utils";
 
 interface PortfolioAllocationPanelProps {
   summary: PortfolioSummary;
+  riskProfile?: RiskProfileType;
+  onRiskProfileChange?: (profile: RiskProfileType) => void;
 }
 
 const PROFILE_OPTIONS: RiskProfileType[] = [
@@ -29,9 +31,18 @@ const PROFILE_OPTIONS: RiskProfileType[] = [
 
 export const PortfolioAllocationPanel: React.FC<
   PortfolioAllocationPanelProps
-> = ({ summary }) => {
-  const [riskProfile, setRiskProfile] = useState<RiskProfileType>("Moderate");
+> = ({ summary, riskProfile: controlledProfile, onRiskProfileChange }) => {
+  const [internalProfile, setInternalProfile] =
+    useState<RiskProfileType>("Moderate");
   const [expanded, setExpanded] = useState<boolean>(true);
+
+  const riskProfile = controlledProfile ?? internalProfile;
+  const handleSelectProfile = (nextProfile: RiskProfileType) => {
+    setInternalProfile(nextProfile);
+    if (onRiskProfileChange) {
+      onRiskProfileChange(nextProfile);
+    }
+  };
 
   const report = useMemo(
     () => calculatePortfolioRebalancing(summary, riskProfile),
@@ -103,7 +114,8 @@ export const PortfolioAllocationPanel: React.FC<
                 <button
                   key={profileId}
                   type="button"
-                  onClick={() => setRiskProfile(profileId)}
+                  onClick={() => handleSelectProfile(profileId)}
+                  aria-pressed={active}
                   className={`min-h-[36px] px-2 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold transition-all text-center ${
                     active
                       ? "bg-[#F5B700] text-navy-950 shadow-gold"
