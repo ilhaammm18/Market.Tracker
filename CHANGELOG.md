@@ -6,6 +6,78 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.1.0] - 2026-12-09
+
+### Added
+- **Progressive Web App (PWA) Support (`src/app/manifest.ts`, `public/sw.js`, `public/icons/*.svg`, `src/components/PwaRegistrar.tsx`, `src/app/layout.tsx`)**:
+  - Added Next.js App Router Web App Manifest (`name: "Market.Tracker"`, `short_name: "MarketTracker"`, `display: "standalone"`, Dark-Mode Navy `#040914` & Gold `#F5B700` theme colors, SVG standard & maskable icons, and quick shortcuts for `/` and `/market`).
+  - Linked `manifest` and `appleWebApp` metadata in `src/app/layout.tsx` for seamless mobile home-screen installation.
+  - Added a safe, lightweight Service Worker (`public/sw.js`) and production-only client registrar (`PwaRegistrar.tsx`) that caches shell/static assets without ever interfering with Next.js HMR in development or `/api/*`, `/auth/*`, and Supabase requests.
+- **Categorized & Searchable Market News Feed (`src/lib/news.ts`, `src/components/MarketNewsSection.tsx`, `src/lib/__tests__/news.test.ts`)**:
+  - Added interactive topic filter tabs (**All**, **IDX**, **US / Global**, **Crypto**), compact free-text search filtering across title/publisher/tickers (`filterNewsByQuery`), per-card category badges, degraded-network fallback status banners with retry action, empty-state CTAs, and deterministic topic fallbacks.
+  - Added Vitest unit tests covering news topic classification, search filtering, fallback generation, and production site URL resolution.
+- **GitHub Actions CI & Production Readiness Audit (`.github/workflows/ci.yml`, `src/lib/site.ts`)**:
+  - Added automated CI workflow triggered on `push` and `pull_request` to `main` running Node.js 20 dependency install (`npm ci` with safe fallback), `npx tsc --noEmit`, `npm test`, and `npm run build`.
+  - Centralized environment-safe canonical URL resolution in `src/lib/site.ts` (`NEXT_PUBLIC_SITE_URL` → `VERCEL_PROJECT_PRODUCTION_URL` → `VERCEL_URL` → local fallback) and verified zero debug `console.log` statements and full Guest Mode build safety.
+- **Final Polish & Portfolio Showcase Documentation (`README.md`, `docs/screenshots/README.md`)**:
+  - Upgraded `README.md` with GitHub Actions CI & Supabase/Vitest badges, concise feature showcase, `docs/screenshots/` gallery structure, Supabase SQL/auth setup, and step-by-step **Deploy to Vercel** instructions.
+
+---
+
+## [2.0.0] - 2026-12-09
+
+### Added
+- **Supabase Authentication & SSR Session Support (`src/lib/supabase/client.ts`, `src/lib/supabase/server.ts`, `src/app/auth/callback/route.ts`, `src/components/AuthProvider.tsx`, `src/components/AuthModal.tsx`)**:
+  - Installed `@supabase/supabase-js` and `@supabase/ssr` with environment template `.env.example` and safe `isSupabaseConfigured()` guard so the app gracefully falls back to **Guest Mode (localStorage)** whenever Supabase env vars are absent.
+  - Added real-time `AuthProvider` / `useAuth()` supporting `signInWithEmail`, `signUpWithEmail`, `signInWithGitHub`, and `signOut`, plus an OAuth callback route at `/auth/callback`.
+  - Created responsive `AuthModal` and added a live account/sync status indicator (**Guest (Lokal)** vs **Cloud Synced**) in `HeaderNav`.
+- **PostgreSQL Cloud Sync & Row Level Security (`supabase/schema.sql`, `src/lib/cloudSync.ts`)**:
+  - Authored complete PostgreSQL schema with indexes, `updated_at` triggers, and strict per-user RLS policies (`auth.uid() = user_id`) for `portfolio_positions`, `transactions`, `watchlists`, `price_alerts`, and `user_preferences`.
+  - Built bi-directional `cloudSync.ts` pull/push helpers synced across both `/` and `/market` while preserving full `localStorage` persistence in Guest Mode.
+- **Local-to-Cloud Data Migration (`src/lib/cloudSync.ts`, `src/components/PortfolioDrawer.tsx`)**:
+  - Added automatic detection of local browser data upon sign-in with an interactive **"Migrasi Data Lokal ke Cloud"** banner inside `PortfolioDrawer` supporting safe deduplication, loading state, and success/error feedback.
+- **Offline Cloud Sync Unit Tests (`src/lib/__tests__/cloudSync.test.ts`)**:
+  - Added Vitest tests for `isSupabaseConfigured()`, payload mappers, deduplication logic, and mocked pull/migration flows without requiring a live Supabase connection.
+
+---
+
+## [1.7.0] - 2026-12-09
+
+### Added
+- **Automated Unit Testing Suite with Vitest (`vitest.config.ts`, `src/lib/dca.ts`, `src/lib/__tests__/*.test.ts`)**:
+  - Installed and configured **Vitest** with `@/*` path alias resolution matching `tsconfig.json`, and added `"test": "vitest run"` and `"test:watch": "vitest"` scripts in `package.json`.
+  - Extracted pure DCA compounding calculation logic into `src/lib/dca.ts` for clean separation and deterministic testing.
+  - Added comprehensive unit tests covering multi-currency FX conversion, portfolio valuation & PnL, category filtering, risk allocation rebalancing, JSON import schema validation (`portfolio.test.ts`), smart price alert triggers & persistence (`alerts.test.ts`), transaction history logging/filtering/CSV export (`transactions.test.ts`), and DCA compounding projections (`dca.test.ts`).
+- **SEO, OpenGraph, Twitter Cards & Metadata API (`src/app/layout.tsx`, `src/app/market/layout.tsx`, `src/app/robots.ts`, `src/app/sitemap.ts`)**:
+  - Upgraded root metadata with `title.template`, rich description, curated keywords, `openGraph`, `twitter` card, Next.js `Viewport` export, and environment-safe `metadataBase`.
+  - Added dedicated route metadata for `/market` via `src/app/market/layout.tsx`.
+  - Added dynamic Next.js Metadata API endpoints `src/app/robots.ts` and `src/app/sitemap.ts`.
+
+### Changed
+- **Accessibility (a11y) & Render Performance Polish (`HeaderNav.tsx`, `PortfolioDrawer.tsx`, `WatchlistDrawer.tsx`, `DcaSimulator.tsx`, `MarketExplorer.tsx`)**:
+  - Added `role="dialog"`, `aria-modal="true"`, `role="tablist"` / `role="tab"`, `aria-selected`, `aria-pressed`, descriptive `aria-label` attributes on icon buttons, and **Escape key** close handlers on `PortfolioDrawer`, `WatchlistDrawer`, and the global search modal.
+  - Optimized repeated computations with `useMemo` and `useCallback` (including O(1) `Set` watchlist lookup in `MarketExplorer`, pre-aggregated category counts in `PortfolioDrawer`, and memoized callbacks in `HeaderNav` & `DcaSimulator`).
+
+---
+
+## [1.6.0] - 2026-12-09
+
+### Added
+- **Portfolio Transaction History Log (`src/types/stock.ts`, `src/lib/transactions.ts`, `src/components/PortfolioDrawer.tsx`)**:
+  - Defined `PortfolioTransaction`, `TransactionType` (`BUY` | `SELL` | `DIVIDEND`), and `TransactionFilterType` interfaces with automatic IDR valuation.
+  - Built `localStorage`-backed transaction management engine (`src/lib/transactions.ts`) supporting adding logs, deleting logs, filtering by transaction type, cashflow summary stats, and RFC-compliant CSV export (`triggerTransactionsCsvDownload`).
+  - Integrated a mobile-first **"Riwayat Transaksi"** tab inside `PortfolioDrawer` with automatic `BUY`/`SELL` logging whenever positions are added, averaged, edited, or closed, plus quick manual logging and one-click dividend recording per asset.
+- **DCA Investment & Compounding Simulator (`src/components/DcaSimulator.tsx`, `src/app/page.tsx`, `src/app/market/page.tsx`)**:
+  - Built an interactive Dollar-Cost Averaging (DCA) simulator with inputs for initial capital (IDR), monthly recurring contribution (IDR), duration (`1–30` years), and annual return presets (**Konservatif 6%**, **Moderat 10%**, **Agresif 15%**, or **Kustom**).
+  - Displays summary KPI cards (Total Modal Disetor, Estimasi Compounding, Nilai Akhir), a responsive interactive year-by-year SVG stacked bar growth chart with hover/tap inspection, principal vs compounding ratio bar, and milestone projection table.
+  - Integrated cleanly on both the Landing Page (`/`) and Market Terminal (`/market`).
+- **Production Resilience — Error Boundary, Loading Skeletons & Actionable Empty States (`src/app/error.tsx`, `src/app/loading.tsx`, `src/components/PortfolioDrawer.tsx`, `src/components/WatchlistDrawer.tsx`)**:
+  - Added Next.js App Router client Error Boundary (`src/app/error.tsx`) with diagnostic summary, **"Coba Lagi"** recovery trigger, and safe home navigation.
+  - Added dark-mode Navy & Gold route transition skeleton (`src/app/loading.tsx`) aligned with the application's layout structure.
+  - Upgraded empty states across `PortfolioDrawer` (positions & transaction log) and `WatchlistDrawer` (watchlist & price alerts) with clear guidance and quick CTA buttons.
+
+---
+
 ## [1.5.0] - 2026-12-08
 
 ### Added

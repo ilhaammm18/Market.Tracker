@@ -8,15 +8,15 @@
 [![Next.js](https://img.shields.io/badge/Next.js-14.2-black?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![Framer Motion](https://img.shields.io/badge/Framer_Motion-11.11-F5B700?style=for-the-badge&logo=framer&logoColor=black)](https://www.framer.com/motion/)
-[![Lightweight Charts](https://img.shields.io/badge/Lightweight_Charts-5.3-10B981?style=for-the-badge&logo=tradingview&logoColor=white)](https://www.tradingview.com/lightweight-charts/)
-[![Yahoo Finance API](https://img.shields.io/badge/Yahoo_Finance-v8_Live_API-720E9E?style=for-the-badge)](https://finance.yahoo.com/)
-[![Version](https://img.shields.io/badge/Version-1.5.0-F5B700?style=for-the-badge)](./CHANGELOG.md)
+[![Supabase](https://img.shields.io/badge/Supabase-Auth_%26_Cloud_Sync-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
+[![Vitest](https://img.shields.io/badge/Vitest-2.1-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev/)
+[![CI](https://github.com/ilhaammm18/Market.Tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/ilhaammm18/Market.Tracker/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/badge/Version-2.1.0-F5B700?style=for-the-badge)](./CHANGELOG.md)
 [![License](https://img.shields.io/badge/License-MIT-emerald?style=for-the-badge)](#contributing--author)
 
 ---
 
-[**Explore Features**](#-key-features) · [**Tech Stack**](#-technology-stack) · [**Project Structure**](#-project-structure) · [**Getting Started**](#-installation--setup) · [**Architecture**](#-data-sources--architecture) · [**Changelog**](./CHANGELOG.md)
+[**Explore Features**](#-key-features) · [**Screenshots**](#-application-preview) · [**Tech Stack**](#-technology-stack) · [**Setup & Supabase**](#-installation--setup) · [**Deploy to Vercel**](#-deploy-to-vercel) · [**Testing**](#-testing--quality-assurance) · [**Changelog**](./CHANGELOG.md)
 
 </div>
 
@@ -110,21 +110,41 @@ Enam kartu metrik fundamental & statistik pasar yang dihidrasi secara dinamis da
 - **Target Buy & Target Sell Automation**: Buat target harga beli (`≤`) atau jual (`≥`) untuk emiten favorit yang dievaluasi secara *real-time* terhadap harga pasar aktif dan tersimpan di `localStorage`.
 - **Live Notification Badge**: Header aplikasi (`HeaderNav.tsx`) otomatis menampilkan indikator notifikasi berdenyut (*bell badge*) beserta jumlah alert yang telah menyentuh harga target.
 
+### 9. 🧾 Portfolio Transaction History & DCA Compounding Simulator (`transactions.ts`, `PortfolioDrawer.tsx` & `DcaSimulator.tsx`)
+- **Automatic & Manual Transaction Log**: Mencatat riwayat `BUY`, `SELL`, dan `DIVIDEND` secara otomatis saat menambah/mengedit/menutup posisi maupun secara manual di tab **Riwayat Transaksi**, lengkap dengan konversi nilai `IDR`, filter tipe transaksi, ringkasan arus kas, dan ekspor **CSV**.
+- **Dollar-Cost Averaging (DCA) Simulator**: Kalkulator nabung rutin interaktif dengan input modal awal (`IDR`), setoran bulanan (`IDR`), durasi `1–30` tahun, dan preset return (**Konservatif**, **Moderat**, **Agresif**, atau **Kustom**) beserta grafik pertumbuhan tahunan interaktif dan tabel *milestone*.
+
+### 10. 🛡️ Production Resilience (`error.tsx`, `loading.tsx` & Actionable Empty States)
+- **Graceful Error Boundary (`src/app/error.tsx`)**: Menangani *runtime error* secara aman dengan tampilan fallback bertema *Navy & Gold*, ringkasan diagnostik, dan tombol pemulihan **"Coba Lagi"**.
+- **Consistent Loading Skeletons (`src/app/loading.tsx`)**: Menampilkan kerangka *loading* adaptif saat transisi halaman agar pengalaman pengguna tetap mulus.
+- **Actionable Empty States**: Tampilan kondisi kosong pada `PortfolioDrawer` dan `WatchlistDrawer` dilengkapi tombol aksi cepat (*CTA*) untuk menambah aset/transaksi, memuat contoh demo, atau memasang *alert*.
+
+### 11. ☁️ Supabase Authentication, Cloud Sync & Guest Mode Fallback (`AuthProvider.tsx`, `AuthModal.tsx`, `cloudSync.ts` & `supabase/schema.sql`)
+- **Guest Mode Tanpa Hambatan**: Jika kredensial `.env.local` belum diisi, `isSupabaseConfigured()` otomatis menjaga aplikasi berjalan mulus dalam **Guest Mode (Lokal)** berbasis `localStorage` tanpa error.
+- **Email & GitHub OAuth**: Login/registrasi akun lewat modal responsif `AuthModal` lengkap dengan indikator status **Guest (Lokal)** vs **Cloud Synced** pada `HeaderNav`.
+- **PostgreSQL Cloud Sync + RLS**: Sinkronisasi real-time portofolio, riwayat transaksi, watchlist, smart price alerts, dan preferensi profil risiko dengan isolasi keamanan Row Level Security (`auth.uid() = user_id`).
+- **Migrasi Data Lokal ke Cloud**: Banner interaktif di `PortfolioDrawer` untuk mengunggah data `localStorage` ke akun Supabase dengan deduplikasi otomatis.
+
+### 12. 📱 Progressive Web App (PWA), Categorized News Feed & GitHub Actions CI (`manifest.ts`, `sw.js`, `MarketNewsSection.tsx` & `ci.yml`)
+- **Installable Mobile PWA**: Web App Manifest (`standalone`), ikon vektor Navy & Gold (`public/icons/`), dukungan `appleWebApp`, serta Service Worker aman (`public/sw.js`) yang otomatis hanya aktif di mode produksi tanpa mengganggu hot-reload maupun API/Supabase.
+- **Categorized Market News Feed**: Filter topik berita (**All**, **IDX**, **US / Global**, **Crypto**) lengkap dengan badge kategori, banner informasi fallback saat offline, dan *empty state* interaktif.
+- **Automated CI/CD Pipeline**: Workflow GitHub Actions (`.github/workflows/ci.yml`) yang otomatis memverifikasi `npx tsc --noEmit`, `npm test`, dan `npm run build` di setiap *push* dan *pull request* ke cabang `main`.
+
 ---
 
 ## 🖼️ Application Preview
 
-> Anda dapat menempatkan tangkapan layar (*screenshots*) aplikasi pada direktori `public/screenshots/` dengan struktur berikut:
+> Letakkan tangkapan layar aplikasi pada folder [`docs/screenshots/`](./docs/screenshots/README.md) menggunakan nama berkas berikut agar galeri portofolio tampil utuh di GitHub:
 
-| Landing Page (`/`) — Modern Fintech Home | Market Terminal (`/market`) — Orbital Technical Chart |
+| Landing Page (`/`) — Home & Portfolio Widget | Market Terminal (`/market`) — OHLC Chart & Indicators |
 | :---: | :---: |
-| ![Landing Page Preview](https://placehold.co/800x450/040914/F5B700?text=Market.Tracker+Landing+Page+%28%2F%29) | ![Market Terminal Preview](https://placehold.co/800x450/0A192F/06B6D4?text=Market+Terminal+%28%2Fmarket%29+SMA20+EMA50+RSI14) |
-| *Hero Quick Search, Live Market Snapshot (4 Mini Cards) & Platform Capabilities* | *Hero Section, Intelligence Brief, Candlestick/Area Chart + SMA 20, EMA 50 & RSI 14* |
+| ![Landing Page Preview](./docs/screenshots/landing-home.png) | ![Market Terminal Preview](./docs/screenshots/market-terminal.png) |
+| *Hero Quick Search, PortfolioSummaryCard, Live Market Snapshot & Platform Capabilities* | *Candlestick/Area Chart + SMA 20, EMA 50, RSI 14, Bento Fundamentals & Market News* |
 
-| Head-to-Head Return & Smart IDX Lot Simulator | Bento Fundamentals & Live Market News |
+| Multi-Asset Portfolio, Rebalancing & Transaction Log | DCA Investment Simulator & Mobile PWA |
 | :---: | :---: |
-| ![Compare & Simulator Preview](https://placehold.co/800x450/0A192F/10B981?text=Head-to-Head+Compare+%26+IDX+Lot+Simulator) | ![Bento & News Preview](https://placehold.co/800x450/040914/F5B700?text=Bento+Fundamentals+%26+Live+Market+News) |
-| *Normalized Dual-Stock Return Chart & Automatic 1 Lot = 100 Shares Calculator* | *6 Real-Time Fundamental Cards & Curated Yahoo Finance News Feed* |
+| ![Portfolio & Rebalancing Preview](./docs/screenshots/portfolio-rebalancing.png) | ![DCA Simulator Preview](./docs/screenshots/dca-simulator.png) |
+| *Auto-IDR FX Valuation, Risk Profile Rebalancing, JSON Backup & Cloud Sync Migration* | *1–30 Year Monthly Compounding Projection Chart & Installable Mobile PWA (`docs/screenshots/mobile-pwa.png`)* |
 
 ---
 
@@ -142,6 +162,8 @@ Seluruh teknologi dan *library* berikut terkonfigurasi secara nyata di dalam [`p
 | **Animation** | [Framer Motion](https://www.framer.com/motion/) | `^11.11.10` | Animasi transisi ticker, *orbital rings*, dan interaksi *hover* kartu |
 | **Iconography** | [Lucide React](https://lucide.dev/) | `^0.453.0` | Ikon vektor modern untuk indikator finansial dan navigasi |
 | **Class Utilities** | `clsx` & `tailwind-merge` | `^2.1.1` / `^2.5.4` | Penggabungan *class* Tailwind CSS secara dinamis dan bebas konflik |
+| **Testing** | [Vitest](https://vitest.dev/) | `^2.1.9` | Automated unit testing cepat dengan dukungan path alias TypeScript (`@/*`) |
+| **Auth & Cloud Sync** | [Supabase](https://supabase.com/) (`@supabase/supabase-js` & `@supabase/ssr`) | `Latest` | Autentikasi Email/GitHub, PostgreSQL Cloud Sync, & Row Level Security (opsional — aman di Guest Mode) |
 
 ---
 
@@ -151,6 +173,17 @@ Struktur direktori proyek saat ini:
 
 ```text
 Market.Tracker/
+├── .github/
+│   └── workflows/
+│       └── ci.yml                    # GitHub Actions CI: TypeScript check, Vitest, & Next.js production build
+├── docs/
+│   └── screenshots/
+│       └── README.md                 # Panduan penamaan tangkapan layar showcase aplikasi
+├── public/
+│   ├── icons/
+│   │   ├── icon.svg                  # Ikon PWA vektor Dark-Mode Navy & Gold (any)
+│   │   └── icon-maskable.svg         # Ikon PWA maskable untuk Android / iOS home screen
+│   └── sw.js                         # Service Worker ringan & aman (skip /api, /auth, & HMR)
 ├── src/
 │   ├── app/
 │   │   ├── api/
@@ -158,15 +191,27 @@ Market.Tracker/
 │   │   │   │   └── route.ts          # Proxy API pencarian global & berita Yahoo Finance v1 (prioritas .JK)
 │   │   │   └── stock/
 │   │   │       └── route.ts          # Proxy API Yahoo Finance v8 Chart (OHLC, metadata, & live ticker tape)
+│   │   ├── auth/
+│   │   │   └── callback/
+│   │   │       └── route.ts          # Callback OAuth & konfirmasi email Supabase (@supabase/ssr)
 │   │   ├── market/
+│   │   │   ├── layout.tsx            # Metadata SEO & OpenGraph spesifik untuk halaman Market Terminal
 │   │   │   └── page.tsx              # Route Market Terminal (/market) dengan dukungan ?ticker=SYMBOL
+│   │   ├── error.tsx                 # Client Error Boundary dengan fallback UI & tombol pemulihan "Coba Lagi"
 │   │   ├── globals.css               # Konfigurasi dasar Tailwind, custom scrollbar, & animasi marquee/glow
-│   │   ├── layout.tsx                # Root layout, konfigurasi font (Inter & JetBrains Mono), & SEO metadata
-│   │   └── page.tsx                  # Route Home / Landing Page (/) bergaya Fintech Modern
+│   │   ├── layout.tsx                # Root layout, SEO/OpenGraph/Twitter/PWA Metadata, Viewport, & AuthProvider
+│   │   ├── loading.tsx               # Route loading skeleton konsisten dengan tema Dark-Mode Navy & Gold
+│   │   ├── manifest.ts               # Web App Manifest PWA (standalone, tema Navy & Gold, shortcuts)
+│   │   ├── page.tsx                  # Route Home / Landing Page (/) bergaya Fintech Modern
+│   │   ├── robots.ts                 # Next.js Metadata API generator untuk robots.txt
+│   │   └── sitemap.ts                # Next.js Metadata API generator untuk sitemap.xml
 │   ├── components/
 │   │   ├── ApiSettingsModal.tsx      # Modal informasi status koneksi Yahoo Finance v8 & refresh manual
+│   │   ├── AuthModal.tsx             # Modal login/register Email & GitHub OAuth + informasi Guest Mode
+│   │   ├── AuthProvider.tsx          # Context & hook useAuth() pemantau sesi Supabase real-time
 │   │   ├── BentoFundamentals.tsx     # Seksi 02/04: 6 kartu Bento metrik fundamental & statistik perdagangan
 │   │   ├── CompareAndSimulator.tsx   # Seksi 03/04: Grafik komparasi return 2 saham & Kalkulator Lot Pintar
+│   │   ├── DcaSimulator.tsx          # Kalkulator simulasi nabung rutin (DCA) & grafik compounding 1–30 tahun
 │   │   ├── Footer.tsx                # Footer aplikasi dengan informasi bursa & disclaimer investasi
 │   │   ├── GlobalTickerTape.tsx      # Baris marquee harga saham real-time di bagian atas halaman
 │   │   ├── HeaderNav.tsx             # Navigasi utama (Home vs Terminal, Search Cmd+K, 01-04 Nav, Watchlist)
@@ -175,25 +220,39 @@ Market.Tracker/
 │   │   ├── MarketExplorer.tsx        # Eksplorasi saham dengan filter regional (ALL, IDX, US, KRX, ASX, CRYPTO)
 │   │   ├── MarketNewsSection.tsx     # Seksi 04/04: Daftar kartu berita pasar terkini untuk saham aktif
 │   │   ├── PortfolioAllocationPanel.tsx # Panel visualisasi profil risiko (Moderate/Volatile/Aggressive) & rebalancing
-│   │   ├── PortfolioDrawer.tsx       # Slide-over drawer manajemen portofolio, filter kategori, & Export/Import JSON
+│   │   ├── PortfolioDrawer.tsx       # Slide-over drawer portofolio, Riwayat Transaksi, filter, & Export/Import JSON
 │   │   ├── PortfolioSummaryCard.tsx  # Widget ringkasan ekuitas portofolio & PnL cepat di halaman beranda
+│   │   ├── PwaRegistrar.tsx          # Registrasi Service Worker produksi (otomatis nonaktif di dev HMR)
 │   │   ├── StockChart.tsx            # Komponen grafik lightweight-charts (Area, Candle, SMA 20, EMA 50, RSI 14)
 │   │   └── WatchlistDrawer.tsx       # Panel slide-out daftar pantauan saham & Smart Price Alerts (Target Buy/Sell)
 │   ├── data/
 │   │   └── mockStocks.ts             # Data baseline deterministik 12 saham global & konfigurasi awal Ticker Tape
 │   ├── lib/
+│   │   ├── __tests__/                # Automated unit tests Vitest (portfolio, alerts, transactions, dca, cloudSync, news)
+│   │   ├── supabase/
+│   │   │   ├── client.ts             # Browser client Supabase & guard isSupabaseConfigured()
+│   │   │   └── server.ts             # Server client Supabase (@supabase/ssr) berbasis Next.js cookies()
 │   │   ├── alerts.ts                 # Engine manajemen & evaluasi Smart Price Alerts (localStorage)
+│   │   ├── cloudSync.ts              # Lapisan pull/push Supabase, mapper payload, & migrasi data lokal
+│   │   ├── dca.ts                    # Pure calculation helper simulasi nabung rutin (DCA) & compounding
 │   │   ├── indicators.ts             # Pure functions kalkulasi teknikal: calculateSMA, calculateEMA, calculateRSI
+│   │   ├── news.ts                   # Helper klasifikasi topik berita (All/IDX/Global/Crypto), search, & fallback aman
 │   │   ├── portfolio.ts              # Engine kalkulasi portofolio, FX IDR, rebalancing risiko, & Export/Import JSON
+│   │   ├── site.ts                   # Resolver canonical site URL aman (Vercel Production/Preview & lokal)
+│   │   ├── transactions.ts           # Helper riwayat transaksi (BUY/SELL/DIVIDEND), filter, & ekspor CSV
 │   │   └── utils.ts                  # Formatter mata uang, pembulatan IDR/KRW, & generator Dynamic Insight
 │   └── types/
-│       └── stock.ts                  # Definisi interface TypeScript (StockData, PortfolioItem, RiskProfile, PriceAlert)
-├── CHANGELOG.md                      # Catatan riwayat rilis versi v1.0.0 hingga v1.5.0
+│       └── stock.ts                  # Definisi interface TypeScript (StockData, PortfolioItem, Transaction, DCA, Alert)
+├── supabase/
+│   └── schema.sql                    # Skema PostgreSQL 5 tabel + index + kebijakan Row Level Security (RLS)
+├── .env.example                      # Template variabel environment Supabase (opsional untuk Cloud Sync)
+├── CHANGELOG.md                      # Catatan riwayat rilis versi v1.0.0 hingga v2.1.0
 ├── next.config.mjs                   # Konfigurasi Next.js (transpilePackages: lightweight-charts & fancy-canvas)
-├── package.json                      # Metadata proyek, scripts, dan daftar dependencies
+├── package.json                      # Metadata proyek, scripts (dev/build/test), dan daftar dependencies
 ├── postcss.config.js                 # Konfigurasi PostCSS & Autoprefixer
 ├── tailwind.config.js                # Konfigurasi tema warna Navy/Gold, font, dan shadow kustom
-└── tsconfig.json                     # Konfigurasi kompilator TypeScript & path alias (@/*)
+├── tsconfig.json                     # Konfigurasi kompilator TypeScript & path alias (@/*)
+└── vitest.config.ts                  # Konfigurasi Vitest dengan dukungan alias @/*
 ```
 
 ---
@@ -203,7 +262,7 @@ Market.Tracker/
 ### Prasyarat
 - **Node.js** versi `18.17.0` atau lebih baru (direkomendasikan Node.js 20 LTS).
 - **npm** (bawaan Node.js).
-- Tidak memerlukan konfigurasi `.env` atau API key berbayar.
+- Tidak memerlukan API key berbayar untuk data pasar; konfigurasi Supabase bersifat **opsional** (aplikasi otomatis berjalan penuh dalam **Guest Mode** bila `.env.local` belum diisi).
 
 ### Langkah Instalasi
 
@@ -224,8 +283,14 @@ Market.Tracker/
    ```
    Buka [http://localhost:3000](http://localhost:3000) untuk melihat **Landing Page** atau akses langsung [http://localhost:3000/market](http://localhost:3000/market) untuk membuka **Market Terminal**.
 
-4. **Verifikasi Tipe TypeScript & Build Produksi (Opsional):**
+4. **Verifikasi Unit Test, Tipe TypeScript & Build Produksi:**
    ```bash
+   # Jalankan seluruh automated unit test (Vitest)
+   npm test
+
+   # Jalankan Vitest dalam mode watch saat pengembangan
+   npm run test:watch
+
    # Cek validitas tipe TypeScript (0 error)
    npx tsc --noEmit
 
@@ -235,6 +300,51 @@ Market.Tracker/
    # Jalankan server produksi
    npm start
    ```
+
+5. **Konfigurasi Supabase untuk Autentikasi & Cloud Sync (Opsional):**
+   - Buat proyek gratis di [Supabase Dashboard](https://supabase.com/dashboard).
+   - Buka **SQL Editor**, salin seluruh isi berkas [`supabase/schema.sql`](./supabase/schema.sql), lalu jalankan (*Run*) untuk membuat 5 tabel (`portfolio_positions`, `transactions`, `watchlists`, `price_alerts`, `user_preferences`) lengkap dengan kebijakan **Row Level Security (RLS)**.
+   - Salin `.env.example` menjadi `.env.local` lalu isi:
+     ```env
+     NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
+     NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-public-key
+     ```
+   - Di Supabase **Authentication → Providers**, aktifkan **Email** dan (opsional) **GitHub OAuth**, lalu tambahkan `http://localhost:3000/auth/callback` ke daftar **Redirect URLs**.
+   - Mulai ulang server (`npm run dev`), klik tombol **Guest (Lokal)** di header untuk masuk, lalu gunakan banner **Migrasi Data Lokal ke Cloud** di `PortfolioDrawer` untuk mengunggah data lokal Anda.
+
+---
+
+## ☁️ Deploy to Vercel
+
+**Market.Tracker** dirancang *production-ready* untuk langsung di-deploy ke **Vercel** — baik dalam **Guest Mode** (tanpa environment variable) maupun dengan **Supabase Cloud Sync**:
+
+1. Buka [Vercel Dashboard](https://vercel.com/new) dan impor repositori GitHub `ilhaammm18/Market.Tracker`.
+2. Biarkan konfigurasi bawaan Next.js (*Build Command:* `npm run build`, *Output Directory:* `.next`).
+3. *(Opsional untuk Cloud Sync)* Tambahkan Environment Variables pada **Project Settings → Environment Variables**:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `NEXT_PUBLIC_SITE_URL` (contoh: `https://market-tracker.vercel.app`)
+4. Klik **Deploy**. Setelah domain produksi aktif, tambahkan `https://<domain-vercel-anda>/auth/callback` ke daftar **Redirect URLs** di Supabase Authentication agar login Email & GitHub OAuth berjalan lancar.
+
+---
+
+## 🧪 Testing & Quality Assurance
+
+Seluruh modul logika inti dilindungi oleh *automated unit tests* berbasis **Vitest** dan diverifikasi otomatis oleh **GitHub Actions CI** (`.github/workflows/ci.yml`):
+
+```bash
+# 1. Jalankan seluruh unit test (portfolio, alerts, transactions, dca, cloudSync, news)
+npm test
+
+# 2. Mode watch saat pengembangan
+npm run test:watch
+
+# 3. Verifikasi strict TypeScript (0 error)
+npx tsc --noEmit
+
+# 4. Verifikasi production build Next.js
+npm run build
+```
 
 ---
 
@@ -280,9 +390,12 @@ Market.Tracker/
 - [x] **Multi-Asset Portfolio PnL Tracker**: Pencatatan transaksi beli/jual multi-mata uang dengan kalkulasi *Average Price*, *Unrealized PnL*, filter kategori, dan ekspor/impor JSON & CSV.
 - [x] **Mobile-First Responsive UI & Home Portfolio Widget**: Optimasi *touch-target*, tinggi grafik adaptif di layar ponsel, serta widget ringkasan portofolio di beranda.
 - [x] **Risk Allocation, Rebalancing & Smart Price Alerts**: Analisis deviasi profil risiko (*Moderate*, *Volatile*, *Aggressive*), saran nominal rebalancing IDR, serta notifikasi target harga beli/jual otomatis.
+- [x] **Transaction History Log, DCA Investment Simulator & Production Resilience**: Pencatatan transaksi otomatis (`BUY`/`SELL`/`DIVIDEND`) + ekspor CSV, simulator nabung rutin (DCA) 1–30 tahun dengan grafik pertumbuhan, *Error Boundary*, *Loading Skeletons*, dan *Empty States* interaktif.
+- [x] **Automated Unit Testing (Vitest), SEO Metadata & Accessibility Polish**: Unit test terotomasi untuk logika portofolio, alerts, transaksi, dan DCA; OpenGraph/Twitter/Sitemap/Robots metadata; serta audit a11y (`aria-label`, `role="dialog"`, tombol `Escape`) dan optimasi memoization render.
+- [x] **Cloud Sync & Multi-Device Auth**: Autentikasi Email & GitHub OAuth via Supabase, sinkronisasi *Portfolio*, *Transactions*, *Watchlist*, *Price Alerts*, dan *Risk Profile* dengan PostgreSQL RLS, *Guest Mode Fallback*, serta *Local-to-Cloud Migration*.
+- [x] **Progressive Web App (PWA), Categorized News Feed & GitHub Actions CI**: Dukungan installable PWA (`manifest.ts`, `sw.js`, SVG icons), filter topik berita pasar (`All`, `IDX`, `US / Global`, `Crypto`) + fallback informatif, dan pipeline CI otomatis (`tsc`, `vitest`, `next build`).
 - [ ] **Enhanced Global Command Palette (`Ctrl+K`)**: Aksi cepat melalui keyboard untuk mengganti *timeframe*, mengaktifkan indikator SMA/EMA, dan menavigasi seksi halaman.
 - [ ] **Additional Technical Oscillators**: Penambahan indikator *Bollinger Bands (20, 2)* dan *MACD (12, 26, 9)* pada kanvas `lightweight-charts`.
-- [ ] **Cloud Sync & Multi-Device Auth**: Sinkronisasi *Watchlist*, *Portfolio*, dan *Price Alerts* lintas perangkat melalui backend cloud.
 
 ---
 
