@@ -6,6 +6,7 @@ import { HeaderNav } from "@/components/HeaderNav";
 import { GlobalTickerTape } from "@/components/GlobalTickerTape";
 import { PortfolioSummaryCard } from "@/components/PortfolioSummaryCard";
 import { LandingSection } from "@/components/LandingSection";
+import { DcaSimulator } from "@/components/DcaSimulator";
 import { WatchlistDrawer } from "@/components/WatchlistDrawer";
 import { PortfolioDrawer } from "@/components/PortfolioDrawer";
 import { ApiSettingsModal } from "@/components/ApiSettingsModal";
@@ -14,7 +15,9 @@ import {
   StockData,
   TickerTapeItem,
   PortfolioItem,
+  PortfolioTransaction,
   PriceAlertItem,
+  RiskProfileType,
 } from "@/types/stock";
 import { MOCK_STOCKS, INITIAL_TICKER_TAPE } from "@/data/mockStocks";
 import {
@@ -29,9 +32,27 @@ import {
   countTriggeredAlerts,
   DEFAULT_PRICE_ALERTS,
 } from "@/lib/alerts";
+import {
+  loadTransactions,
+  saveTransactions,
+  DEFAULT_TRANSACTIONS,
+} from "@/lib/transactions";
+import { useAuth } from "@/components/AuthProvider";
+import {
+  CloudUserData,
+  loadLocalRiskProfile,
+  saveLocalRiskProfile,
+  pullCloudUserData,
+  pushPortfolioPositions,
+  pushTransactions,
+  pushWatchlist,
+  pushPriceAlerts,
+  pushUserPreferences,
+} from "@/lib/cloudSync";
 
 export default function HomePage() {
   const router = useRouter();
+  const { user, isAuthenticated } = useAuth();
   const [knownStocks, setKnownStocks] =
     useState<Record<string, StockData>>(MOCK_STOCKS);
   const [tapeItems, setTapeItems] =
@@ -47,14 +68,18 @@ export default function HomePage() {
   const [portfolio, setPortfolio] = useState<PortfolioItem[]>(
     DEFAULT_PORTFOLIO_ITEMS
   );
+  const [transactions, setTransactions] = useState<PortfolioTransaction[]>(
+    DEFAULT_TRANSACTIONS
+  );
   const [priceAlerts, setPriceAlerts] = useState<PriceAlertItem[]>(
     DEFAULT_PRICE_ALERTS
   );
+  const [riskProfile, setRiskProfile] = useState<RiskProfileType>("Moderate");
   const [watchlistOpen, setWatchlistOpen] = useState<boolean>(false);
   const [portfolioOpen, setPortfolioOpen] = useState<boolean>(false);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
 
-  // Load watchlist, portfolio & price alerts from LocalStorage on mount
+  // Load watchlist, portfolio, transactions, alerts & risk profile from LocalStorage on mount
   useEffect(() => {
     if (typeof window !== "undefined") {
       try {
@@ -69,13 +94,33 @@ export default function HomePage() {
         // Fallback
       }
 
-      const loadedPortfolio = loadPortfolio();
-      setPortfolio(loadedPortfolio);
-
-      const loadedAlerts = loadPriceAlerts();
-      setPriceAlerts(loadedAlerts);
+      setPortfolio(loadPortfolio());
+      setTransactions(loadTransactions());
+      setPriceAlerts(loadPriceAlerts());
+      setRiskProfile(loadLocalRiskProfile());
     }
   }, []);
+
+  // Pull Cloud Sync data from Supabase when user signs in
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id) return;
+    let active = true;
+
+    pullCloudUserData(user.id).then((cloudData) => {
+      if (!active || !cloudData) return;
+      if (cloudData.portfolio.length > 0) setPortfolio(cloudData.portfolio);
+      if (cloudData.transactions.length > 0)
+        setTransactions(cloudData.transactions);
+      if (cloudData.watchlist.length > 0) setWatchlist(cloudData.watchlist);
+      if (cloudData.priceAlerts.length > 0)
+        setPriceAlerts(cloudData.priceAlerts);
+      setRiskProfile(cloudData.riskProfile);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, user?.id]);
 
   const evaluatedAlerts = useMemo(
     () => evaluatePriceAlerts(priceAlerts, knownStocks),
@@ -90,6 +135,33 @@ export default function HomePage() {
   const handleUpdatePortfolio = (nextItems: PortfolioItem[]) => {
     setPortfolio(nextItems);
     savePortfolio(nextItems);
+    if (isAuthenticated && user?.id) {
+      void pushPortfolioPositions(user.id, nextItems);
+    }
+  };
+
+  const handleUpdateTransactions = (nextTx: PortfolioTransaction[]) => {
+    setTransactions(nextTx);
+    saveTransactions(nextTx);
+    if (isAuthenticated && user?.id) {
+      void pushTransactions(user.id, nextTx);
+    }
+  };
+
+  const handleRiskProfileChange = (nextProfile: RiskProfileType) => {
+    setRiskProfile(nextProfile);
+    saveLocalRiskProfile(nextProfile);
+    if (isAuthenticated && user?.id) {
+      void pushUserPreferences(user.id, nextProfile);
+    }
+  };
+
+  const handleCloudDataMigrated = (merged: CloudUserData) => {
+    setPortfolio(merged.portfolio);
+    setTransactions(merged.transactions);
+    setWatchlist(merged.watchlist);
+    setPriceAlerts(merged.priceAlerts);
+    setRiskProfile(merged.riskProfile);
   };
 
   const handleAddAlert = (alertInput: Omit<PriceAlertItem, "id" | "createdAt">) => {
@@ -101,12 +173,18 @@ export default function HomePage() {
     const nextAlerts = [newAlert, ...priceAlerts];
     setPriceAlerts(nextAlerts);
     savePriceAlerts(nextAlerts);
+    if (isAuthenticated && user?.id) {
+      void pushPriceAlerts(user.id, nextAlerts);
+    }
   };
 
   const handleRemoveAlert = (id: string) => {
     const nextAlerts = priceAlerts.filter((a) => a.id !== id);
     setPriceAlerts(nextAlerts);
     savePriceAlerts(nextAlerts);
+    if (isAuthenticated && user?.id) {
+      void pushPriceAlerts(user.id, nextAlerts);
+    }
   };
 
   // Fetch real-time ticker tape & hydrate snapshot cards + portfolio prices
@@ -159,8 +237,22 @@ export default function HomePage() {
       if (typeof window !== "undefined") {
         localStorage.setItem("gsi_watchlist", JSON.stringify(nextList));
       }
+      if (isAuthenticated && user?.id) {
+        void pushWatchlist(user.id, nextList);
+      }
       return nextList;
     });
+  };
+
+  const handleRestoreDefaultWatchlist = () => {
+    const defaults = ["BMRI", "BBCA", "BBRI", "AAPL", "NVDA", "BTC"];
+    setWatchlist(defaults);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("gsi_watchlist", JSON.stringify(defaults));
+    }
+    if (isAuthenticated && user?.id) {
+      void pushWatchlist(user.id, defaults);
+    }
   };
 
   const featuredStock = knownStocks["BBCA"] || MOCK_STOCKS["BBCA"];
@@ -200,6 +292,9 @@ export default function HomePage() {
         onSelectStock={handleNavigateToMarket}
       />
 
+      {/* 5. Interactive Dollar-Cost Averaging (DCA) & Compounding Simulator */}
+      <DcaSimulator />
+
       {/* Drawers & Modals */}
       <PortfolioDrawer
         isOpen={portfolioOpen}
@@ -208,6 +303,11 @@ export default function HomePage() {
         knownStocks={knownStocks}
         onUpdatePortfolio={handleUpdatePortfolio}
         onSelectStock={handleNavigateToMarket}
+        transactions={transactions}
+        onUpdateTransactions={handleUpdateTransactions}
+        riskProfile={riskProfile}
+        onRiskProfileChange={handleRiskProfileChange}
+        onCloudDataMigrated={handleCloudDataMigrated}
       />
 
       <WatchlistDrawer
@@ -217,6 +317,7 @@ export default function HomePage() {
         knownStocks={knownStocks}
         onSelectStock={handleNavigateToMarket}
         onRemoveFromWatchlist={handleRemoveFromWatchlist}
+        onRestoreDefaultWatchlist={handleRestoreDefaultWatchlist}
         alerts={evaluatedAlerts}
         onAddAlert={handleAddAlert}
         onRemoveAlert={handleRemoveAlert}

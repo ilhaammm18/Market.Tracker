@@ -7,19 +7,23 @@ import { GlobalTickerTape } from "@/components/GlobalTickerTape";
 import { HeroSection } from "@/components/HeroSection";
 import { BentoFundamentals } from "@/components/BentoFundamentals";
 import { CompareAndSimulator } from "@/components/CompareAndSimulator";
+import { DcaSimulator } from "@/components/DcaSimulator";
 import { MarketNewsSection } from "@/components/MarketNewsSection";
 import { MarketExplorer } from "@/components/MarketExplorer";
 import { WatchlistDrawer } from "@/components/WatchlistDrawer";
 import { PortfolioDrawer } from "@/components/PortfolioDrawer";
 import { ApiSettingsModal } from "@/components/ApiSettingsModal";
 import { Footer } from "@/components/Footer";
+import GlobalLoading from "@/app/loading";
 import {
   StockData,
   TimeFrame,
   TickerTapeItem,
   NavSectionId,
   PortfolioItem,
+  PortfolioTransaction,
   PriceAlertItem,
+  RiskProfileType,
 } from "@/types/stock";
 import { MOCK_STOCKS, INITIAL_TICKER_TAPE } from "@/data/mockStocks";
 import { formatCurrency } from "@/lib/utils";
@@ -35,10 +39,28 @@ import {
   countTriggeredAlerts,
   DEFAULT_PRICE_ALERTS,
 } from "@/lib/alerts";
+import {
+  loadTransactions,
+  saveTransactions,
+  DEFAULT_TRANSACTIONS,
+} from "@/lib/transactions";
+import { useAuth } from "@/components/AuthProvider";
+import {
+  CloudUserData,
+  loadLocalRiskProfile,
+  saveLocalRiskProfile,
+  pullCloudUserData,
+  pushPortfolioPositions,
+  pushTransactions,
+  pushWatchlist,
+  pushPriceAlerts,
+  pushUserPreferences,
+} from "@/lib/cloudSync";
 
 function MarketTerminalContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { user, isAuthenticated } = useAuth();
   const queryTicker = searchParams.get("ticker");
 
   const initialClean = queryTicker
@@ -70,9 +92,13 @@ function MarketTerminalContent() {
   const [portfolio, setPortfolio] = useState<PortfolioItem[]>(
     DEFAULT_PORTFOLIO_ITEMS
   );
+  const [transactions, setTransactions] = useState<PortfolioTransaction[]>(
+    DEFAULT_TRANSACTIONS
+  );
   const [priceAlerts, setPriceAlerts] = useState<PriceAlertItem[]>(
     DEFAULT_PRICE_ALERTS
   );
+  const [riskProfile, setRiskProfile] = useState<RiskProfileType>("Moderate");
   const [watchlistOpen, setWatchlistOpen] = useState<boolean>(false);
   const [portfolioOpen, setPortfolioOpen] = useState<boolean>(false);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
@@ -86,7 +112,7 @@ function MarketTerminalContent() {
     }
   }, [queryTicker, activeTicker]);
 
-  // Load watchlist, portfolio & price alerts from LocalStorage on mount
+  // Load watchlist, portfolio, transactions, alerts & risk profile from LocalStorage on mount
   useEffect(() => {
     if (typeof window !== "undefined") {
       try {
@@ -101,13 +127,33 @@ function MarketTerminalContent() {
         // Fallback
       }
 
-      const loadedPortfolio = loadPortfolio();
-      setPortfolio(loadedPortfolio);
-
-      const loadedAlerts = loadPriceAlerts();
-      setPriceAlerts(loadedAlerts);
+      setPortfolio(loadPortfolio());
+      setTransactions(loadTransactions());
+      setPriceAlerts(loadPriceAlerts());
+      setRiskProfile(loadLocalRiskProfile());
     }
   }, []);
+
+  // Pull Cloud Sync data from Supabase when authenticated
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id) return;
+    let active = true;
+
+    pullCloudUserData(user.id).then((cloudData) => {
+      if (!active || !cloudData) return;
+      if (cloudData.portfolio.length > 0) setPortfolio(cloudData.portfolio);
+      if (cloudData.transactions.length > 0)
+        setTransactions(cloudData.transactions);
+      if (cloudData.watchlist.length > 0) setWatchlist(cloudData.watchlist);
+      if (cloudData.priceAlerts.length > 0)
+        setPriceAlerts(cloudData.priceAlerts);
+      setRiskProfile(cloudData.riskProfile);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, user?.id]);
 
   const evaluatedAlerts = useMemo(
     () => evaluatePriceAlerts(priceAlerts, knownStocks),
@@ -122,6 +168,33 @@ function MarketTerminalContent() {
   const handleUpdatePortfolio = (nextItems: PortfolioItem[]) => {
     setPortfolio(nextItems);
     savePortfolio(nextItems);
+    if (isAuthenticated && user?.id) {
+      void pushPortfolioPositions(user.id, nextItems);
+    }
+  };
+
+  const handleUpdateTransactions = (nextTx: PortfolioTransaction[]) => {
+    setTransactions(nextTx);
+    saveTransactions(nextTx);
+    if (isAuthenticated && user?.id) {
+      void pushTransactions(user.id, nextTx);
+    }
+  };
+
+  const handleRiskProfileChange = (nextProfile: RiskProfileType) => {
+    setRiskProfile(nextProfile);
+    saveLocalRiskProfile(nextProfile);
+    if (isAuthenticated && user?.id) {
+      void pushUserPreferences(user.id, nextProfile);
+    }
+  };
+
+  const handleCloudDataMigrated = (merged: CloudUserData) => {
+    setPortfolio(merged.portfolio);
+    setTransactions(merged.transactions);
+    setWatchlist(merged.watchlist);
+    setPriceAlerts(merged.priceAlerts);
+    setRiskProfile(merged.riskProfile);
   };
 
   const handleAddAlert = (alertInput: Omit<PriceAlertItem, "id" | "createdAt">) => {
@@ -133,12 +206,18 @@ function MarketTerminalContent() {
     const nextAlerts = [newAlert, ...priceAlerts];
     setPriceAlerts(nextAlerts);
     savePriceAlerts(nextAlerts);
+    if (isAuthenticated && user?.id) {
+      void pushPriceAlerts(user.id, nextAlerts);
+    }
   };
 
   const handleRemoveAlert = (id: string) => {
     const nextAlerts = priceAlerts.filter((a) => a.id !== id);
     setPriceAlerts(nextAlerts);
     savePriceAlerts(nextAlerts);
+    if (isAuthenticated && user?.id) {
+      void pushPriceAlerts(user.id, nextAlerts);
+    }
   };
 
   // Scroll-spy for 01 / 04 — 04 / 04 navigation indicator
@@ -179,7 +258,7 @@ function MarketTerminalContent() {
     }
   };
 
-  // Save watchlist to LocalStorage
+  // Save watchlist to LocalStorage & Cloud Sync
   const handleToggleWatchlist = (ticker: string) => {
     const clean = ticker
       .replace(/\.(JK|KS|KQ|AX)$/i, "")
@@ -193,6 +272,9 @@ function MarketTerminalContent() {
       if (typeof window !== "undefined") {
         localStorage.setItem("gsi_watchlist", JSON.stringify(nextList));
       }
+      if (isAuthenticated && user?.id) {
+        void pushWatchlist(user.id, nextList);
+      }
       return nextList;
     });
   };
@@ -203,8 +285,22 @@ function MarketTerminalContent() {
       if (typeof window !== "undefined") {
         localStorage.setItem("gsi_watchlist", JSON.stringify(nextList));
       }
+      if (isAuthenticated && user?.id) {
+        void pushWatchlist(user.id, nextList);
+      }
       return nextList;
     });
+  };
+
+  const handleRestoreDefaultWatchlist = () => {
+    const defaults = ["BMRI", "BBCA", "BBRI", "AAPL", "NVDA", "BTC"];
+    setWatchlist(defaults);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("gsi_watchlist", JSON.stringify(defaults));
+    }
+    if (isAuthenticated && user?.id) {
+      void pushWatchlist(user.id, defaults);
+    }
   };
 
   // Fetch real-time ticker tape from server API route
@@ -406,8 +502,9 @@ function MarketTerminalContent() {
       {/* 02 / 04 — FUNDAMENTALS: Bento Grid Fundamental & Statistik Pasar Lengkap */}
       <BentoFundamentals stock={stock} />
 
-      {/* 03 / 04 — COMPARE & SIMULATOR: Head-to-Head Return Chart & Smart Lot Calculator */}
+      {/* 03 / 04 — COMPARE & SIMULATOR: Head-to-Head Return Chart, Smart Lot Calculator & DCA Simulator */}
       <CompareAndSimulator stock={stock} />
+      <DcaSimulator compactHeader />
 
       {/* 04 / 04 — MARKET NEWS: Latest Stock News from /api/search */}
       <MarketNewsSection stock={stock} onSelectStock={handleSelectStock} />
@@ -429,6 +526,11 @@ function MarketTerminalContent() {
         knownStocks={knownStocks}
         onUpdatePortfolio={handleUpdatePortfolio}
         onSelectStock={handleSelectStock}
+        transactions={transactions}
+        onUpdateTransactions={handleUpdateTransactions}
+        riskProfile={riskProfile}
+        onRiskProfileChange={handleRiskProfileChange}
+        onCloudDataMigrated={handleCloudDataMigrated}
       />
 
       <WatchlistDrawer
@@ -438,6 +540,7 @@ function MarketTerminalContent() {
         knownStocks={knownStocks}
         onSelectStock={handleSelectStock}
         onRemoveFromWatchlist={handleRemoveFromWatchlist}
+        onRestoreDefaultWatchlist={handleRestoreDefaultWatchlist}
         alerts={evaluatedAlerts}
         onAddAlert={handleAddAlert}
         onRemoveAlert={handleRemoveAlert}
@@ -460,13 +563,7 @@ function MarketTerminalContent() {
 
 export default function MarketTerminalPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-[#040914] text-slate-100 flex items-center justify-center font-mono text-sm text-[#F5B700]">
-          Memuat Market Terminal...
-        </div>
-      }
-    >
+    <Suspense fallback={<GlobalLoading />}>
       <MarketTerminalContent />
     </Suspense>
   );
