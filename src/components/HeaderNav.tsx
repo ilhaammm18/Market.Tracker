@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -19,7 +19,10 @@ import {
   LineChart,
   Briefcase,
   BellRing,
+  Cloud,
+  CloudOff,
 } from "lucide-react";
+import { useAuth } from "@/components/AuthProvider";
 import {
   StockData,
   SearchQuoteItem,
@@ -89,6 +92,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
 }) => {
   const pathname = usePathname();
   const isMarketRoute = pathname?.startsWith("/market");
+  const { user, isAuthenticated, openAuthModal } = useAuth();
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -177,13 +181,16 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
     return () => clearTimeout(timer);
   }, [searchQuery, searchOpen]);
 
-  const defaultPresets = Object.values(MOCK_STOCKS);
+  const defaultPresets = useMemo(() => Object.values(MOCK_STOCKS), []);
 
-  const handleSelect = (symbolOrTicker: string) => {
-    onSelectStock(symbolOrTicker);
-    setSearchOpen(false);
-    setSearchQuery("");
-  };
+  const handleSelect = useCallback(
+    (symbolOrTicker: string) => {
+      onSelectStock(symbolOrTicker);
+      setSearchOpen(false);
+      setSearchQuery("");
+    },
+    [onSelectStock]
+  );
 
   const handleCustomSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -273,7 +280,11 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
           {/* Center: Global Search Bar (Cmd+K) with touch-friendly mobile sizing */}
           <div className="flex-1 max-w-md mx-0.5 sm:mx-3 min-w-0">
             <button
+              type="button"
               onClick={() => setSearchOpen(true)}
+              aria-label="Buka pencarian saham global (Ctrl+K)"
+              aria-haspopup="dialog"
+              aria-expanded={searchOpen}
               className="w-full h-10 sm:h-11 px-2.5 sm:px-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.09] hover:border-[#F5B700]/40 flex items-center justify-between text-sm text-white/50 transition-all duration-200 group shadow-inner"
             >
               <div className="flex items-center gap-2 truncate">
@@ -297,6 +308,11 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
             {/* Mobile Quick Link to Toggle Route */}
             <Link
               href={isMarketRoute ? "/" : "/market"}
+              aria-label={
+                isMarketRoute
+                  ? "Kembali ke Halaman Beranda"
+                  : "Buka Market Terminal"
+              }
               className="sm:hidden min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[#F5B700]/15 border border-[#F5B700]/40 text-[#F5B700] font-mono text-[11px] font-bold flex items-center gap-1"
             >
               {isMarketRoute ? (
@@ -342,6 +358,9 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
                   <button
                     type="button"
                     onClick={() => setNavMenuOpen((prev) => !prev)}
+                    aria-label="Navigasi cepat antar seksi halaman"
+                    aria-haspopup="menu"
+                    aria-expanded={navMenuOpen}
                     className="flex flex-col items-end text-right cursor-pointer"
                     title="Klik untuk navigasi cepat antar seksi (01 - 04)"
                   >
@@ -421,6 +440,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
               <button
                 type="button"
                 onClick={onOpenPortfolio}
+                aria-label={`Buka drawer Multi-Asset Portfolio (${portfolioCount} posisi aktif)`}
                 className="relative min-h-[38px] min-w-[38px] px-2.5 sm:px-3 py-2 rounded-xl bg-[#F5B700]/10 hover:bg-[#F5B700]/20 border border-[#F5B700]/30 text-[#F5B700] font-mono text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
                 title="Buka Multi-Asset Portfolio & PnL Tracker"
               >
@@ -437,7 +457,13 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
             {/* Watchlist & Smart Price Alerts Quick Button */}
             {onOpenWatchlist && (
               <button
+                type="button"
                 onClick={onOpenWatchlist}
+                aria-label={
+                  triggeredAlertsCount > 0
+                    ? `Buka Watchlist dan Smart Price Alerts (${triggeredAlertsCount} target harga tercapai)`
+                    : `Buka Watchlist dan Smart Price Alerts (${watchlistCount} saham dipantau)`
+                }
                 className={`relative min-h-[38px] min-w-[38px] p-2 sm:p-2.5 rounded-xl border flex items-center justify-center transition-all ${
                   triggeredAlertsCount > 0
                     ? "bg-rose-500/15 hover:bg-rose-500/25 border-rose-500/40 text-rose-300"
@@ -466,10 +492,45 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
               </button>
             )}
 
+            {/* Account / Cloud Sync Status Button (Guest Mode vs Cloud Synced) */}
+            <button
+              type="button"
+              onClick={openAuthModal}
+              aria-label={
+                isAuthenticated
+                  ? `Akun Cloud Synced (${user?.email || "Aktif"})`
+                  : "Status akun: Guest Mode Lokal. Klik untuk login atau sinkronisasi cloud"
+              }
+              className={`min-h-[38px] min-w-[38px] px-2.5 py-2 rounded-xl border font-mono text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all ${
+                isAuthenticated
+                  ? "bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/35 text-emerald-300"
+                  : "bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.09] text-white/75 hover:text-cyan-300"
+              }`}
+              title={
+                isAuthenticated
+                  ? `Cloud Synced (${user?.email || "Supabase"})`
+                  : "Guest (Lokal) — Klik untuk masuk & aktifkan Cloud Sync"
+              }
+            >
+              {isAuthenticated ? (
+                <>
+                  <Cloud className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span className="hidden lg:inline">Cloud Synced</span>
+                </>
+              ) : (
+                <>
+                  <CloudOff className="w-4 h-4 text-cyan-400 shrink-0" />
+                  <span className="hidden lg:inline">Guest (Lokal)</span>
+                </>
+              )}
+            </button>
+
             {/* API Settings Button */}
             {onOpenSettings && (
               <button
+                type="button"
                 onClick={onOpenSettings}
+                aria-label="Buka pengaturan sumber data API"
                 className="p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-white/70 hover:text-[#06B6D4] transition-all hidden sm:flex"
                 title="Pengaturan Data API"
               >
@@ -507,7 +568,15 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
 
       {/* Global Search Modal (Connected to /api/search with 300ms debounce & IDX priority) */}
       {searchOpen && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-20 px-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pencarian saham global"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSearchOpen(false);
+          }}
+          className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-20 px-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
+        >
           <div className="w-full max-w-2xl bg-[#0A192F] border border-white/10 rounded-2xl shadow-2xl overflow-hidden ring-1 ring-[#F5B700]/25">
             {/* Search Input Bar */}
             <form
@@ -522,6 +591,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
               <input
                 ref={searchInputRef}
                 type="text"
+                aria-label="Cari kode saham dunia"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Ketik kode saham dunia (misal: BBRI, BREN, ANTM, GOTO, AAPL, QQQ, BTC)..."
@@ -531,6 +601,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
+                  aria-label="Bersihkan pencarian"
                   className="text-xs font-mono text-white/40 hover:text-white px-2 py-1 rounded bg-white/5"
                 >
                   Reset
@@ -539,6 +610,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
               <button
                 type="button"
                 onClick={() => setSearchOpen(false)}
+                aria-label="Tutup modal pencarian"
                 className="p-1 rounded-lg text-white/40 hover:text-white hover:bg-white/10 transition-colors"
               >
                 <X className="w-5 h-5" />
