@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { Globe2, TrendingUp, TrendingDown, Star, ArrowRight } from "lucide-react";
 import { StockData, MarketRegion } from "@/types/stock";
@@ -15,6 +15,16 @@ interface MarketExplorerProps {
   onToggleWatchlist: (ticker: string) => void;
 }
 
+const MARKET_REGIONS: { key: MarketRegion; label: string; badge: string }[] = [
+  { key: "ALL", label: "SEMUA BURSA", badge: "Global" },
+  { key: "IDX", label: "BEI / IDX", badge: "Indonesia" },
+  { key: "US", label: "WALL STREET", badge: "US Markets" },
+  { key: "KRX", label: "KRX KOREA", badge: "Korea" },
+  { key: "ASX", label: "ASX AUSTRALIA", badge: "Australia" },
+  { key: "ETF", label: "ETF GLOBAL", badge: "Indeks S&P" },
+  { key: "CRYPTO", label: "KRIPTO", badge: "Digital Gold" },
+];
+
 export const MarketExplorer: React.FC<MarketExplorerProps> = ({
   activeTicker,
   knownStocks = MOCK_STOCKS,
@@ -24,29 +34,27 @@ export const MarketExplorer: React.FC<MarketExplorerProps> = ({
 }) => {
   const [selectedRegion, setSelectedRegion] = useState<MarketRegion>("ALL");
 
-  const regions: { key: MarketRegion; label: string; badge: string }[] = [
-    { key: "ALL", label: "SEMUA BURSA", badge: "Global" },
-    { key: "IDX", label: "BEI / IDX", badge: "Indonesia" },
-    { key: "US", label: "WALL STREET", badge: "US Markets" },
-    { key: "KRX", label: "KRX KOREA", badge: "Korea" },
-    { key: "ASX", label: "ASX AUSTRALIA", badge: "Australia" },
-    { key: "ETF", label: "ETF GLOBAL", badge: "Indeks S&P" },
-    { key: "CRYPTO", label: "KRIPTO", badge: "Digital Gold" },
-  ];
+  const watchlistSet = useMemo(() => new Set(watchlist), [watchlist]);
 
-  const stocks = Object.values(knownStocks).filter((s) => {
-    if (selectedRegion === "ALL") return true;
-    if (selectedRegion === "IDX") return s.exchange === "IDX";
-    if (selectedRegion === "US") return s.exchange === "NASDAQ" || s.exchange === "NYSE";
-    if (selectedRegion === "KRX") return s.exchange === "KRX";
-    if (selectedRegion === "ASX") return s.exchange === "ASX";
-    if (selectedRegion === "ETF") return s.category.includes("ETF");
-    if (selectedRegion === "CRYPTO") return s.exchange === "CRYPTO";
-    return true;
-  });
+  const stocks = useMemo(() => {
+    return Object.values(knownStocks).filter((s) => {
+      if (selectedRegion === "ALL") return true;
+      if (selectedRegion === "IDX") return s.exchange === "IDX";
+      if (selectedRegion === "US")
+        return s.exchange === "NASDAQ" || s.exchange === "NYSE";
+      if (selectedRegion === "KRX") return s.exchange === "KRX";
+      if (selectedRegion === "ASX") return s.exchange === "ASX";
+      if (selectedRegion === "ETF") return s.category.includes("ETF");
+      if (selectedRegion === "CRYPTO") return s.exchange === "CRYPTO";
+      return true;
+    });
+  }, [knownStocks, selectedRegion]);
 
   return (
-    <section className="w-full py-6 sm:py-8 max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 overflow-x-hidden">
+    <section
+      aria-label="Multi-Market Explorer"
+      className="w-full py-6 sm:py-8 max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 overflow-x-hidden"
+    >
       {/* Header and Filter Tabs */}
       <div className="flex flex-col md:flex-row md:items-end justify-between mb-5 sm:mb-6 pb-3 border-b border-white/[0.08] gap-3 sm:gap-4">
         <div className="min-w-0">
@@ -60,10 +68,18 @@ export const MarketExplorer: React.FC<MarketExplorerProps> = ({
         </div>
 
         {/* Region Filter Buttons (Touch-scrollable horizontal strip on mobile without page overflow) */}
-        <div className="w-full md:w-auto -mx-1 px-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1.5">
-          {regions.map((reg) => (
+        <div
+          role="tablist"
+          aria-label="Filter bursa internasional"
+          className="w-full md:w-auto -mx-1 px-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1.5"
+        >
+          {MARKET_REGIONS.map((reg) => (
             <button
               key={reg.key}
+              type="button"
+              role="tab"
+              aria-selected={selectedRegion === reg.key}
+              aria-label={`Filter bursa ${reg.label} (${reg.badge})`}
               onClick={() => setSelectedRegion(reg.key)}
               className={`min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-mono font-bold whitespace-nowrap shrink-0 transition-all duration-200 ${
                 selectedRegion === reg.key
@@ -84,7 +100,7 @@ export const MarketExplorer: React.FC<MarketExplorerProps> = ({
           const isActive =
             s.ticker.toUpperCase() === activeTicker.toUpperCase() ||
             s.yahooSymbol.toUpperCase() === activeTicker.toUpperCase();
-          const isWatched = watchlist.includes(s.ticker);
+          const isWatched = watchlistSet.has(s.ticker);
 
           return (
             <motion.div
@@ -110,10 +126,17 @@ export const MarketExplorer: React.FC<MarketExplorerProps> = ({
                   </div>
 
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onToggleWatchlist(s.ticker);
                     }}
+                    aria-label={
+                      isWatched
+                        ? `Hapus ${s.ticker} dari Watchlist`
+                        : `Tambah ${s.ticker} ke Watchlist`
+                    }
+                    aria-pressed={isWatched}
                     className={`min-h-[34px] min-w-[34px] p-1.5 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
                       isWatched
                         ? "text-[#F5B700] bg-[#F5B700]/10 border-[#F5B700]/30"
