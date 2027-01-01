@@ -238,3 +238,38 @@ export interface EvaluatedPriceAlert extends PriceAlertItem {
   isTriggered: boolean;
   distancePercent: number;
 }
+
+export type TransactionType = "BUY" | "SELL" | "DIVIDEND";
+
+export type TransactionFilterType = "ALL" | TransactionType;
+
+export interface PortfolioTransaction {
+  id: string;
+  ticker: string;
+  type: TransactionType;
+  quantity: number;
+  price: number;
+  currency: PortfolioCurrency | string;
+  totalIdr: number;
+  timestamp: string;
+  note?: string;
+}
+
+export type DcaPresetId = "conservative" | "moderate" | "aggressive" | "custom";
+
+export interface DcaYearlyProjection {
+  year: number;
+  totalContributed: number;
+  compoundingGain: number;
+  totalValue: number;
+  roiPercent: number;
+}
+
+export interface DcaSimulationResult {
+  totalContributed: number;
+  compoundingGain: number;
+  finalValue: number;
+  roiPercent: number;
+  gainSharePercent: number;
+  yearlyData: DcaYearlyProjection[];
+}
